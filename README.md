@@ -1,6 +1,6 @@
 # Wellspring
 
-## Loom URL: https://www.loom.com/share/c3e7ce9176974052ac22223f89f375bf
+## Loom URL: https://www.loom.com/share/7908f776a90541a6a1377914c59e05b6
 
 Creator admin portal for managing wellness programs, sessions, media uploads, and audit logs.
 
@@ -79,18 +79,11 @@ Open **http://localhost:3000** in your browser.
 | Frontend           | http://localhost:3000 | Next.js dev server                              |
 | API                | http://localhost:4443 | Express backend (`/api/v1`)                     |
 | Mailhog (email UI) | http://localhost:8025 | Catches outbound mail (e.g. password reset OTP) |
-| MinIO console      | http://localhost:9001 | Object storage admin (`minio` / `minio12345`)   |
+| MinIO console      | http://localhost:9001 | Object storage admin                            |
 
 ## Demo accounts (optional)
 
-If you have run database migrations including the seed migration (`00011-seed-demo-users-and-programs`), you can sign in with:
-
-| Email                    | Password       |
-| ------------------------ | -------------- |
-| `demo1@wellspring.local` | `Wellspring1!` |
-| `demo2@wellspring.local` | `Wellspring1!` |
-
-Each account includes sample programs.
+The seed migration (`00011-seed-demo-users-and-programs`) creates two demo accounts in separate tenants, each with sample programs. Ask a maintainer for the sign-in details.
 
 ## Troubleshooting
 
