@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { MulterError } from "multer";
 import logger from "../config/logger";
 import { ApiResponseStatus } from "../constants/apiResponse";
 import { HttpError } from "../utils/http";
@@ -13,6 +14,15 @@ export const errorMiddleware = (
     return res.status(error.statusCode).json({
       status: ApiResponseStatus.FAILURE,
       message: error.message,
+      error: null,
+    });
+  }
+
+  if (error instanceof MulterError) {
+    const tooLarge = error.code === "LIMIT_FILE_SIZE";
+    return res.status(tooLarge ? 413 : 400).json({
+      status: ApiResponseStatus.FAILURE,
+      message: tooLarge ? "File is too large (max 10 MB)" : error.message,
       error: null,
     });
   }

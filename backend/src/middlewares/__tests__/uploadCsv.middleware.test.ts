@@ -59,9 +59,10 @@ describe("csvUpload middleware", () => {
       form: formWithFile(big, "big.csv", "text/csv"),
     });
 
-    // Known gap: multer's LIMIT_FILE_SIZE error is not an HttpError, so the
-    // error middleware currently turns it into a generic 500 instead of a 4xx.
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.body).not.toHaveProperty("content");
+    expect(res.status).toBe(413);
+    expect(res.body).toMatchObject({
+      status: "failure",
+      message: "File is too large (max 10 MB)",
+    });
   });
 });

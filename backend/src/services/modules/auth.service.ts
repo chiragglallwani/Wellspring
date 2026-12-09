@@ -19,6 +19,14 @@ import logger from "../../config/logger";
 import eventService from "../../events/event.service";
 import { EventTypes } from "../../events/types/EventTypes";
 
+const INVALID_CREDENTIALS = "Invalid email or password.";
+
+// Hash of a random, discarded password. Verifying against it when the email is
+// unknown keeps those logins as slow as a wrong-password attempt, so response
+// times don't reveal which emails have accounts.
+const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=65536,t=3,p=4$sh0dVLcyxO5h9KMxSQ77XA$3wYeg2WeDUqb7YM9BxmN0EI9n0RI/jTTGlDNfzlpGDQ";
+
 type SignupPayload = {
   name: string;
   email: string;
@@ -103,11 +111,12 @@ class AuthService {
     throw new HttpError(409, "Unable to generate unique tenant ID");
   }
 
-  private async resolveTenantId(email: string) {
+  private async resolveTenantId(email: string, password: string) {
     const tenant = await Tenant.findOne({ where: { email } });
 
     if (!tenant) {
-      throw new HttpError(404, "Tenant not found for email");
+      await argon2.verify(DUMMY_PASSWORD_HASH, password);
+      throw new HttpError(401, INVALID_CREDENTIALS);
     }
 
     logger.info("Tenant found", { tenantId: tenant.tenant_id });
@@ -208,7 +217,7 @@ class AuthService {
   async login(payload: LoginPayload) {
     const transaction = await Tenant.sequelize!.transaction();
     try {
-      const tenant = await this.resolveTenantId(payload.email);
+      const tenant = await this.resolveTenantId(payload.email, payload.password);
 
       const user = await UserModel.findOne({
         where: { email: payload.email },
@@ -216,7 +225,8 @@ class AuthService {
       });
 
       if (!user) {
-        throw new HttpError(401, "Invalid email or password.");
+        await argon2.verify(DUMMY_PASSWORD_HASH, payload.password);
+        throw new HttpError(401, INVALID_CREDENTIALS);
       }
 
       const passwordIsValid = await argon2.verify(
@@ -225,7 +235,7 @@ class AuthService {
       );
 
       if (!passwordIsValid) {
-        throw new HttpError(401, "Invalid email or password.");
+        throw new HttpError(401, INVALID_CREDENTIALS);
       }
 
       const tokens = this.createSessionTokens(user, tenant);
