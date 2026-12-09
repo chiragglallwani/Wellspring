@@ -192,21 +192,47 @@ describe("AuthService.signup", () => {
 describe("AuthService.login", () => {
   const payload = { email: "owner@calm.co", password: "S3cure!pass" };
 
-  it("rejects an email with no tenant", async () => {
-    mocked.tenantFindOne.mockResolvedValue(null);
+  const invalidCredentials = {
+    statusCode: 401,
+    message: "Invalid email or password.",
+  };
 
-    await expect(
-      inContext(() => authService.login(payload)),
-    ).rejects.toBeInstanceOf(HttpError);
+  it("rejects an email with no tenant exactly like a wrong password", async () => {
+    mocked.tenantFindOne.mockResolvedValue(null);
+    mocked.verify.mockResolvedValue(false);
+
+    const error = await inContext(() => authService.login(payload)).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error).toMatchObject(invalidCredentials);
     expect(mocked.userFindOne).not.toHaveBeenCalled();
     expect(tx.rollback).toHaveBeenCalled();
   });
 
-  it("rejects with 401 when the user does not exist", async () => {
+  it("still runs a password check for an unknown email so timing matches", async () => {
+    mocked.tenantFindOne.mockResolvedValue(null);
+    mocked.verify.mockResolvedValue(false);
+
+    await expect(
+      inContext(() => authService.login(payload)),
+    ).rejects.toMatchObject(invalidCredentials);
+    expect(mocked.verify).toHaveBeenCalledTimes(1);
+    expect(mocked.verify).toHaveBeenCalledWith(
+      expect.stringMatching(/^\$argon2id\$/),
+      "S3cure!pass",
+    );
+  });
+
+  it("rejects with 401 when the user does not exist, after a password check", async () => {
     mocked.tenantFindOne.mockResolvedValue(tenant);
     mocked.userFindOne.mockResolvedValue(null);
+    mocked.verify.mockResolvedValue(false);
 
-    await expect(inContext(() => authService.login(payload))).rejects.toMatchObject({ statusCode: 401, message: "Invalid email or password." });
+    await expect(
+      inContext(() => authService.login(payload)),
+    ).rejects.toMatchObject(invalidCredentials);
+    expect(mocked.verify).toHaveBeenCalledTimes(1);
   });
 
   it("rejects with 401 when the password is wrong and stores no token", async () => {

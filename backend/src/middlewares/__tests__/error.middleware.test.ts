@@ -1,5 +1,6 @@
 import { jest, describe, it, expect } from "@jest/globals";
 import type { NextFunction, Request, Response } from "express";
+import { MulterError } from "multer";
 import logger from "../../config/logger";
 import { errorMiddleware } from "../error.middleware";
 import { HttpError } from "../../utils/http";
@@ -50,5 +51,38 @@ describe("errorMiddleware", () => {
       "Unhandled request error",
       expect.objectContaining({ error: 'relation "users" does not exist' }),
     );
+  });
+
+  it("maps an oversized upload to 413 without logging it as a server error", () => {
+    const res = createRes();
+    const logSpy = jest.spyOn(logger, "error") as unknown as AnyMock;
+
+    errorMiddleware(new MulterError("LIMIT_FILE_SIZE", "file"), req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(413);
+    expect(res.json).toHaveBeenCalledWith({
+      status: "failure",
+      message: "File is too large (max 10 MB)",
+      error: null,
+    });
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it("maps other upload errors to 400 with multer's message", () => {
+    const res = createRes();
+
+    errorMiddleware(
+      new MulterError("LIMIT_UNEXPECTED_FILE", "attachment"),
+      req,
+      res,
+      next,
+    );
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      status: "failure",
+      message: "Unexpected field",
+      error: null,
+    });
   });
 });
